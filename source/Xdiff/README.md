@@ -2,7 +2,7 @@
 
 A managed C# port of the [xdiff library](https://github.com/libgit2/xdiff), providing structured diffs, unified diff text, and three-way merges. Supports Myers, patience, and histogram diff algorithms.
 
-See [Compatibility and reference testing](https://github.com/MM-YJN/Xdiff/blob/main/docs/overview.md#compatibility-and-reference-testing) for buffer-level scope, output framing, and reference-fixture evidence.
+See [Compatibility and reference testing](https://github.com/yigolden-oss/Xdiff/blob/main/docs/overview.md#compatibility-and-reference-testing) for buffer-level scope, output framing, and reference-fixture evidence.
 
 ## Installation
 
@@ -100,7 +100,7 @@ the borrowed `Func` memory becomes empty. If a callback throws, no further
 callbacks run, no cleanup or retry of `EndHunk` occurs, and the original
 exception propagates. Partial callback effects remain; subclasses manage their
 own retained state before reuse. Concurrent or recursive use of the same sink
-is unsupported. See the [structured-diff guide](https://github.com/MM-YJN/Xdiff/blob/main/docs/diff-structured.md#streaming-hunks-to-a-sink).
+is unsupported. See the [structured-diff guide](https://github.com/yigolden-oss/Xdiff/blob/main/docs/diff-structured.md#streaming-hunks-to-a-sink).
 
 ## Write output to your own buffer
 
@@ -187,7 +187,7 @@ color=green
 
 To resolve conflicting regions automatically, set `Favor = MergeFavor.Ours`, `MergeFavor.Theirs`, or `MergeFavor.Union` in `MergeOptions`. These choices preserve non-conflicting edits from both sides; `Union` includes both sides of a conflict. The string overload can also emit conflict markers, but does not return a conflict count.
 
-See the [documentation](https://github.com/MM-YJN/Xdiff/blob/main/docs/README.md) for more examples and the full options reference.
+See the [documentation](https://github.com/yigolden-oss/Xdiff/blob/main/docs/README.md) for more examples and the full options reference.
 
 ## Comparison and output boundaries
 
@@ -206,4 +206,4 @@ unterminated record. Merge sizes above `Int32.MaxValue` bytes throw
 
 The C# port is copyright (C) 2026 Yi Jin and licensed under LGPL-2.1-or-later, with applicable upstream terms. The histogram implementation includes code under the Eclipse Distribution License v1.0 (SPDX: BSD-3-Clause). The `PooledByteBufferWriter` helper is licensed under MIT.
 
-The package includes `LICENSE` and `THIRD-PARTY-NOTICES.md`. See the [license](https://github.com/MM-YJN/Xdiff/blob/main/LICENSE) and [third-party notices](https://github.com/MM-YJN/Xdiff/blob/main/THIRD-PARTY-NOTICES.md) for the license text, upstream attribution, and disclaimers.
+The package includes `LICENSE` and `THIRD-PARTY-NOTICES.md`. See the [license](https://github.com/yigolden-oss/Xdiff/blob/main/LICENSE) and [third-party notices](https://github.com/yigolden-oss/Xdiff/blob/main/THIRD-PARTY-NOTICES.md) for the license text, upstream attribution, and disclaimers.

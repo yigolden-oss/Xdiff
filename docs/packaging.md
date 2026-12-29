@@ -58,7 +58,7 @@ uses the SDK from the packaged `global.json`. It does not check out or build sou
 
 Configure the GitHub environment `nuget` with your release-tag restrictions and
 reviewers, and set its `NUGET_USER` variable to your NuGet username. The NuGet
-Trusted Publishing policy must match repository `MM-YJN/Xdiff`, workflow filename
+Trusted Publishing policy must match repository `yigolden-oss/Xdiff`, workflow filename
 `publish.yml`, and environment `nuget`. Only the publish job has `id-token: write`.
 All actions are pinned to commit SHAs.
 
