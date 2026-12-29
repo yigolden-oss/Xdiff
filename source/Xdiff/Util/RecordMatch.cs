@@ -32,7 +32,7 @@ internal static class RecordMatch
     {
         if (flags == WhitespaceMode.None)
         {
-            return line.Length <= 1;
+            return line.IsEmpty || line.SequenceEqual("\n"u8);
         }
 
         int i = 0;
@@ -101,14 +101,9 @@ internal static class RecordMatch
         }
         else if ((flags & WhitespaceMode.IgnoreCrAtEol) != 0)
         {
-            while (i1 < l1.Length && i2 < l2.Length && l1[i1] == l2[i2])
-            {
-                i1++;
-                i2++;
-            }
-
-            return EndsWithOptionalCr(l1, l1.Length, i1) &&
-                   EndsWithOptionalCr(l2, l2.Length, i2);
+            // Compare payloads after normalizing each terminator independently.
+            // A shared prefix can otherwise consume a significant CR on one side.
+            return WithoutTerminator(l1).SequenceEqual(WithoutTerminator(l2));
         }
 
         if (i1 < l1.Length)
@@ -137,24 +132,13 @@ internal static class RecordMatch
         }
     }
 
-    private static bool EndsWithOptionalCr(ReadOnlySpan<byte> l, int s, int i)
+    internal static ReadOnlySpan<byte> WithoutTerminator(ReadOnlySpan<byte> line)
     {
-        bool complete = s > 0 && l[s - 1] == '\n';
-        if (complete)
+        if (line.IsEmpty || line[^1] != '\n')
         {
-            s--;
+            return line;
         }
 
-        if (s == i)
-        {
-            return true;
-        }
-
-        if (complete && s == i + 1 && l[i] == '\r')
-        {
-            return true;
-        }
-
-        return false;
+        return line.Length >= 2 && line[^2] == '\r' ? line[..^2] : line[..^1];
     }
 }

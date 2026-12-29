@@ -94,9 +94,9 @@ public sealed record DiffOptions
     /// Supports per-language function-name regexes that extract
     /// capture group 1 (not the whole line) as the function name. The plain
     /// <see cref="FunctionMatcher"/> predicate is insufficient because it cannot
-    /// return the captured substring. The returned <c>Name</c> slice may borrow
-    /// from the input span or be a fresh allocation; it is consumed immediately
-    /// by the emitter (copied into the hunk's <c>FunctionName</c>).
+    /// return the captured substring. Structured output borrows the exact range
+    /// from the old input. Unified text omits a terminal LF or CRLF from that
+    /// range before writing the header's own newline.
     /// </remarks>
     public Func<ReadOnlySpan<byte>, (bool IsMatch, Range NameRange)>? FunctionNameExtractor { get; init; }
 }

@@ -67,6 +67,7 @@ internal sealed class StringSink : IHunkSink, IDisposable
         Append(hdr, ref n, " @@");
         WriteAscii(hdr[..n]);
 
+        func = UnifiedDiffEmitter.HeaderName(func);
         if (!func.IsEmpty)
         {
             _writer.Write((byte)' ');

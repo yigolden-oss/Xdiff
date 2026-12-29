@@ -32,10 +32,14 @@ internal static class PatienceDiff
 {
     private const int NonUnique = int.MaxValue;
 
-    internal static void Diff(XdfEnv env) => PatienceDiffRecursive(env, 1, env.Xdf1.Nrec, 1, env.Xdf2.Nrec);
+    // Each level processes disjoint regions. Limit both stack depth and the
+    // number of times a record can participate in rebuilding an anchor map.
+    private const int MaxDepth = 32;
+
+    internal static void Diff(XdfEnv env) => PatienceDiffRecursive(env, 1, env.Xdf1.Nrec, 1, env.Xdf2.Nrec, MaxDepth);
 
     private static void PatienceDiffRecursive(
-        XdfEnv env, int line1, int count1, int line2, int count2)
+        XdfEnv env, int line1, int count1, int line2, int count2, int remainingDepth)
     {
         if (count1 == 0)
         {
@@ -54,6 +58,12 @@ internal static class PatienceDiff
                 env.Xdf1.Rchg[line1++] = true;
             }
 
+            return;
+        }
+
+        if (remainingDepth == 0)
+        {
+            FallBackDiff.Diff(env, line1, count1, line2, count2);
             return;
         }
 
@@ -78,7 +88,7 @@ internal static class PatienceDiff
         PatienceEntry? first = FindLongestCommonSequence(map);
         if (first is not null)
         {
-            WalkCommonSequence(env, first, line1, count1, line2, count2);
+            WalkCommonSequence(env, first, line1, count1, line2, count2, remainingDepth - 1);
         }
         else
         {
@@ -166,7 +176,7 @@ internal static class PatienceDiff
     }
 
     private static void WalkCommonSequence(
-        XdfEnv env, PatienceEntry? first, int line1, int count1, int line2, int count2)
+        XdfEnv env, PatienceEntry? first, int line1, int count1, int line2, int count2, int remainingDepth)
     {
         int end1 = line1 + count1;
         int end2 = line2 + count2;
@@ -200,7 +210,7 @@ internal static class PatienceDiff
 
             if (next1 > line1 || next2 > line2)
             {
-                PatienceDiffRecursive(env, line1, next1 - line1, line2, next2 - line2);
+                PatienceDiffRecursive(env, line1, next1 - line1, line2, next2 - line2, remainingDepth);
             }
 
             if (first is null)

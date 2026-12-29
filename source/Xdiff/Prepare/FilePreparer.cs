@@ -61,6 +61,8 @@ internal static class FilePreparer
 
     private const int SimScanWindow = 100;
 
+    private const int MaxUnverifiedEstimate = 4096;
+
     private const int GuessNlines1 = 256;
 
     private const int GuessNlines2 = 20;
@@ -87,7 +89,7 @@ internal static class FilePreparer
         if (alg is DiffAlgorithm.Myers or DiffAlgorithm.Minimal)
         {
             TrimEnds(env.Xdf1, env.Xdf2);
-            CleanupRecords(cf, env.Xdf1, env.Xdf2);
+            CleanupRecords(cf, env.Xdf1, env.Xdf2, alg == DiffAlgorithm.Minimal);
         }
     }
 
@@ -115,6 +117,13 @@ internal static class FilePreparer
         if (nl > 0 && tsize > 0)
         {
             nl = file.Length / (tsize / nl);
+
+            // A prefix of short lines can inflate the estimate to one record per byte.
+            // Check large estimates with a vectorized scan before reserving storage.
+            if (nl > MaxUnverifiedEstimate)
+            {
+                nl = file.Count((byte)'\n');
+            }
         }
 
         return nl + 1;
@@ -182,7 +191,7 @@ internal static class FilePreparer
         xdf2.Dend = xdf2.Nrec - matched - 1;
     }
 
-    private static void CleanupRecords(XdClassifier cf, XdFile xdf1, XdFile xdf2)
+    private static void CleanupRecords(XdClassifier cf, XdFile xdf1, XdFile xdf2, bool minimal)
     {
         // Rented: the fill loops write every slot in [Dstart, Dend] and
         // CleanMMatch clamps its scan window to exactly that range, so every
@@ -192,12 +201,13 @@ internal static class FilePreparer
 
         try
         {
+            // Minimal may discard absent records, but every possible match must survive.
             int mlim1 = (int)Math.Min(Numeric.BogoSqrt(xdf1.Nrec), MaxEqLimit);
             for (int i = xdf1.Dstart; i <= xdf1.Dend; i++)
             {
                 XdClass cls = cf.GetClass((int)xdf1.Ha[i]);
                 int nm = cls.Len2;
-                dis1[i] = nm == 0 ? 0 : nm >= mlim1 ? 2 : 1;
+                dis1[i] = nm == 0 ? 0 : !minimal && nm >= mlim1 ? 2 : 1;
             }
 
             int mlim2 = (int)Math.Min(Numeric.BogoSqrt(xdf2.Nrec), MaxEqLimit);
@@ -205,7 +215,7 @@ internal static class FilePreparer
             {
                 XdClass cls = cf.GetClass((int)xdf2.Ha[i]);
                 int nm = cls.Len1;
-                dis2[i] = nm == 0 ? 0 : nm >= mlim2 ? 2 : 1;
+                dis2[i] = nm == 0 ? 0 : !minimal && nm >= mlim2 ? 2 : 1;
             }
 
             xdf1.Rindex = new int[xdf1.Nrec + 1];

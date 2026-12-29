@@ -76,7 +76,7 @@ public enum DiffLineKind { Context, Addition, Deletion }
 | `OldCount` | Number of old-buffer lines covered (context + deletions). `0` means a pure-insertion hunk. |
 | `NewStart` | 1-based starting line in the new buffer. After `+` in text. Same `0`-count convention as `OldStart`. |
 | `NewCount` | Number of new-buffer lines covered (context + additions). |
-| `FunctionName` | The raw bytes following `@@ ... @@` in unified-diff text, undecoded, or empty when function-name emission is disabled or no match has yet been found. Later hunks without a new match reuse the most recently matched name. Borrows memory from the old input buffer. See [diff-options.md](diff-options.md#includefunctionnames). Decode as UTF-8 for display — see the walk below. |
+| `FunctionName` | The raw annotation bytes, including any line ending in a custom extractor range, or empty when function-name emission is disabled or no match has yet been found. Later hunks without a new match reuse the most recently matched name. Borrows memory from the old input buffer. See [diff-options.md](diff-options.md#includefunctionnames). Decode as UTF-8 for display — see the walk below. |
 | `Lines` | The context/addition/deletion lines in order. |
 
 ## `DiffLine` fields

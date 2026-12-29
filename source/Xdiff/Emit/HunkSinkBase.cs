@@ -57,7 +57,8 @@ public abstract class HunkSinkBase : IHunkSink
     public int NewCount => _newCount;
 
     /// <summary>
-    /// The undecoded raw bytes that follow <c>@@ ... @@</c> in unified-diff text for the current hunk.
+    /// Raw function-name bytes for this hunk, including any line ending selected
+    /// by a custom extractor. Unified text omits a terminal LF or CRLF.
     /// Empty when function-name emission is disabled or no matching line has been found; a later hunk
     /// without a match reuses the most recently matched name. The memory aliases the old input buffer
     /// (no copy), so it is only valid while that buffer is alive and unmodified.

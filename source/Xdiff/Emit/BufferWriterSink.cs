@@ -43,6 +43,7 @@ internal sealed class BufferWriterSink(IBufferWriter<byte> writer) : IHunkSink
         WriteAscii(hdr[..n]);
 
         Span<byte> span;
+        func = UnifiedDiffEmitter.HeaderName(func);
         if (!func.IsEmpty)
         {
             span = writer.GetSpan(func.Length + 1);

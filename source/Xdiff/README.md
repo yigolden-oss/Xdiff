@@ -189,6 +189,19 @@ To resolve conflicting regions automatically, set `Favor = MergeFavor.Ours`, `Me
 
 See the [documentation](https://github.com/MM-YJN/Xdiff/blob/main/docs/README.md) for more examples and the full options reference.
 
+## Comparison and output boundaries
+
+Choose `DiffAlgorithm.Minimal` for a shortest edit script. It keeps frequent
+matches that standalone xdiff may discard. Patience and Histogram use Myers
+for deeply nested gaps and overfull search chains respectively. Undefined
+enum values and unknown whitespace bits throw `ArgumentOutOfRangeException`.
+
+Structured function names borrow the exact extractor range. Unified headers
+omit a trailing LF or CRLF from that range. A merge preserves the separator
+when a whitespace match would otherwise join an appended line to an
+unterminated record. Merge sizes above `Int32.MaxValue` bytes throw
+`OverflowException` before writing.
+
 ## License and attribution
 
 The C# port is copyright (C) 2026 Yi Jin and licensed under LGPL-2.1-or-later, with applicable upstream terms. The histogram implementation includes code under the Eclipse Distribution License v1.0 (SPDX: BSD-3-Clause). The `PooledByteBufferWriter` helper is licensed under MIT.

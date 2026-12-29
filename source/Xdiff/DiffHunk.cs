@@ -23,8 +23,8 @@ namespace Xdiff;
 /// </param>
 /// <param name="NewCount">Number of new-buffer lines covered by the hunk (context + additions).</param>
 /// <param name="FunctionName">
-/// Optional function-name annotation captured for this hunk: the undecoded raw bytes
-/// that follow <c>@@ ... @@</c> in unified-diff text. Empty when function-name
+/// Optional raw function-name annotation. An extractor's exact range is retained
+/// even if unified text omits its trailing LF or CRLF. Empty when function-name
 /// emission is disabled or no matching line has yet been found; a later hunk
 /// without a match reuses the most recently matched name. Like
 /// <see cref="DiffLine.Content" />, the memory aliases the caller's old input

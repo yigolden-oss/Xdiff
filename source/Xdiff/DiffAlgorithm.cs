@@ -8,9 +8,8 @@ namespace Xdiff;
 /// Selects the diff algorithm used to compute the edit script between two buffers.
 /// </summary>
 /// <remarks>
-/// Maps to xdiff <c>XDF_ALGORITHM_*</c>. All four variants produce a minimal
-/// edit script by definition; they differ in how they pick among equally-short scripts
-/// and how they handle pathological inputs.
+/// Only <see cref="Minimal"/> guarantees a shortest edit script. Other algorithms
+/// use heuristics or anchors that can trade edit count for speed or readability.
 /// </remarks>
 public enum DiffAlgorithm
 {
@@ -23,15 +22,15 @@ public enum DiffAlgorithm
 
     /// <summary>
     /// Myers O(ND) with the heuristic short-circuits disabled (<c>need_min=true</c>).
-    /// Slower than <see cref="Myers" /> because it always walks the full diagonal
-    /// frontier, but guaranteed to emit a minimum-length script.
+    /// Keeps frequent matching lines that standalone xdiff may discard during
+    /// preparation. This guarantees a minimum-length script at a possible cost in time.
     /// </summary>
     Minimal,
 
     /// <summary>
     /// Patience diff: anchors the script on unique common lines (longest increasing
     /// subsequence) and recurses into the gaps. Produces more human-readable output
-    /// on reorderings. Skips the trim/cleanup pre-pass used by Myers.
+    /// on reorderings. Deeply nested gaps fall back to Myers to bound recursion.
     /// </summary>
     Patience,
 

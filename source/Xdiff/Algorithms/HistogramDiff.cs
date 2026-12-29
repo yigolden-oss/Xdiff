@@ -132,18 +132,10 @@ internal static class HistogramDiff
             }
 
             var lcs = new Region();
-            int lcsFound = FindLcs(env, ref lcs, line1, count1, line2, count2);
 
-            if (lcsFound < 0)
-            {
-                // Mirrors the reference implementation's error propagation:
-                // xdl_do_histogram_diff() returns -1 and xdl_diff() aborts with
-                // no output. Unreachable with sequential class indices (bucket
-                // chains stay <= 2), but never silently emit a partial diff.
-                throw new InvalidOperationException("histogram diff: search table chain overflow");
-            }
-
-            if (lcsFound > 0)
+            // Global class IDs may cluster in a smaller subregion's table.
+            // Fall back for either excessive collisions or frequent records.
+            if (!TryFindLcs(env, ref lcs, line1, count1, line2, count2))
             {
                 FallBackDiff.Diff(env, line1, count1, line2, count2);
                 return;
@@ -173,14 +165,14 @@ internal static class HistogramDiff
         }
     }
 
-    private static int FindLcs(
+    private static bool TryFindLcs(
         XdfEnv env, ref Region lcs, int line1, int count1, int line2, int count2)
     {
         using var index = new HistIndex(env, line1, count1);
 
         if (!ScanA(index, line1, count1))
         {
-            return -1;
+            return false;
         }
 
         index.Cnt = index.MaxChainLength + 1;
@@ -192,12 +184,7 @@ internal static class HistogramDiff
             bPtr = TryLcs(index, ref lcs, bPtr, line1, count1, line2, count2);
         }
 
-        if (index.HasCommon && index.MaxChainLength < index.Cnt)
-        {
-            return 1;
-        }
-
-        return 0;
+        return !index.HasCommon || index.Cnt <= index.MaxChainLength;
     }
 
     private static bool ScanA(HistIndex index, int line1, int count1)

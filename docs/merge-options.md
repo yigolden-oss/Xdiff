@@ -22,6 +22,9 @@ public sealed record MergeOptions
 > enable it on the merge path, so the internal ancestor↔side diffs always run
 > with the indent heuristic disabled. See `MergeOptions.cs:8`.
 
+Undefined algorithm, level, favor or style values and unsupported whitespace
+bits throw `ArgumentOutOfRangeException` even when a side is unchanged.
+
 Use the `with` expression to vary one option:
 
 ```csharp
@@ -51,6 +54,11 @@ Default: `None`.
 
 The `WhitespaceMode` flags applied during the merge's line comparison. See
 [diff-options.md](diff-options.md#whitespace) for the flag semantics.
+
+When comparison matches an unterminated final line to a terminated one
+and the other side appends a new line, the merge restores the separator
+from the appending side. With `IgnoreCrAtEol`, only the CR immediately
+before LF is optional. A second CR or a lone CR at EOF remains significant.
 
 Setting a whitespace flag can turn a would-be conflict into a clean merge when
 the only difference between sides is whitespace:
@@ -355,7 +363,9 @@ Default: `7`.
 
 Number of characters used to build each conflict marker
 (`<<<<<<<`, `=======`, `>>>>>>>`, and diff3's `|||||||`). Values ≤ 0 fall back
-to `7`.
+to `7`. If the combined output including markers and labels exceeds
+`Int32.MaxValue` bytes, the merge throws `OverflowException` before requesting
+space from the output writer.
 
 ```csharp
 MergeResult r = Merger.Merge(

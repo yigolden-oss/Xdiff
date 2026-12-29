@@ -51,7 +51,7 @@ internal static class UnifiedDiffEmitter
 
         while (xch is not null)
         {
-            XdChange? xchp = xch;
+            XdChange firstCandidate = xch;
             XdChange? xche = HunkGrouper.GetHunk(ref xch, ctxlen, interhunk);
             if (xch is null)
             {
@@ -99,43 +99,37 @@ internal static class UnifiedDiffEmitter
                     i1 = xdf1.Nrec - 1;
                 }
 
-                int fs1 = GetFuncLine(xdf1, options, i1, -1);
-                while (fs1 > 0 && !IsEmptyRec(xdf1, fs1 - 1) && !IsFuncRec(xdf1, options, fs1 - 1))
-                {
-                    fs1--;
-                }
-
-                if (fs1 < 0)
-                {
-                    fs1 = 0;
-                }
-
+                int fs1 = Math.Max(FunctionStart(xdf1, options, i1, -1), 0);
                 if (fs1 < s1)
                 {
                     s2 = Math.Max(s2 - (s1 - fs1), 0);
                     s1 = fs1;
-
-                    while (!ReferenceEquals(xchp, xch))
-                    {
-                        Debug.Assert(xchp is not null, "xchp walks the change list back to xch");
-                        if (xchp.I1 + xchp.Chg1 > s1 || xchp.I2 + xchp.Chg2 > s2)
-                        {
-                            break;
-                        }
-
-                        xchp = xchp.Next;
-                    }
-
-                    if (!ReferenceEquals(xchp, xch))
-                    {
-                        xch = xchp;
-                        continue;
-                    }
                 }
 
-                break;
+                // Restoring a skipped change can bring another one into
+                // ordinary context even if the function start no longer moves.
+                XdChange? candidate = firstCandidate;
+                while (!ReferenceEquals(candidate, xch))
+                {
+                    Debug.Assert(candidate is not null);
+                    if (candidate.I1 + candidate.Chg1 > s1 || candidate.I2 + candidate.Chg2 > s2)
+                    {
+                        break;
+                    }
+
+                    candidate = candidate.Next;
+                }
+
+                if (ReferenceEquals(candidate, xch))
+                {
+                    break;
+                }
+
+                xch = candidate;
             }
 
+            int nextHeader = -1;
+            int functionEnd = -1;
             while (true)
             {
                 int lctx = ctxlen;
@@ -149,28 +143,37 @@ internal static class UnifiedDiffEmitter
                     break;
                 }
 
-                int fe1 = GetFuncLine(xdf1, options, xche.I1 + xche.Chg1, xdf1.Nrec);
-                while (fe1 > 0 && IsEmptyRec(xdf1, fe1 - 1))
+                // Changes inside this function share the same next header.
+                // Cache EOF as a boundary too, even when no header matches.
+                int afterChange = xche.I1 + xche.Chg1;
+                if (afterChange > nextHeader)
                 {
-                    fe1--;
+                    nextHeader = GetFuncLine(xdf1, options, afterChange, xdf1.Nrec);
+                    if (nextHeader < 0)
+                    {
+                        nextHeader = functionEnd = xdf1.Nrec;
+                    }
+                    else
+                    {
+                        functionEnd = nextHeader;
+                        while (functionEnd > 0 && IsEmptyRec(xdf1, functionEnd - 1))
+                        {
+                            functionEnd--;
+                        }
+                    }
                 }
 
-                if (fe1 < 0)
+                if (functionEnd > e1)
                 {
-                    fe1 = xdf1.Nrec;
-                }
-
-                if (fe1 > e1)
-                {
-                    e2 = Math.Min(e2 + (fe1 - e1), xdf2.Nrec);
-                    e1 = fe1;
+                    e2 += Math.Min(functionEnd - e1, xdf2.Nrec - e2);
+                    e1 = functionEnd;
                 }
 
                 if (xche.Next is not null)
                 {
                     int l = Math.Min(xche.Next.I1, xdf1.Nrec - 1);
                     if (l - ctxlen <= e1 ||
-                        GetFuncLine(xdf1, options, l, e1) < 0)
+                        FunctionStart(xdf1, options, l, e1) < e1)
                     {
                         xche = xche.Next;
                         continue;
@@ -284,6 +287,17 @@ internal static class UnifiedDiffEmitter
         return RecordMatch.IsBlankLine(span, WhitespaceMode.IgnoreAll);
     }
 
+    private static int FunctionStart(XdFile file, DiffOptions options, int start, int limit)
+    {
+        int header = GetFuncLine(file, options, start, limit);
+        while (header > 0 && !IsEmptyRec(file, header - 1) && !IsFuncRec(file, options, header - 1))
+        {
+            header--;
+        }
+
+        return header;
+    }
+
     private static int GetFuncLine(XdFile xdf, DiffOptions options, int start, int limit)
     {
         int step = start > limit ? -1 : 1;
@@ -331,6 +345,13 @@ internal static class UnifiedDiffEmitter
         }
 
         return data.Slice(rec.Offset, len);
+    }
+
+    internal static ReadOnlyMemory<byte> HeaderName(ReadOnlyMemory<byte> name)
+    {
+        // Extractors may select the entire record. Only text sinks supply
+        // their own newline. Structured consumers retain the exact range.
+        return name[..RecordMatch.WithoutTerminator(name.Span).Length];
     }
 
     internal static int FormatNum(Span<char> buffer, long val)

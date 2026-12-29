@@ -20,6 +20,9 @@ public sealed record DiffOptions
 }
 ```
 
+Undefined algorithm values and unsupported whitespace bits throw
+`ArgumentOutOfRangeException` before any hunk or output is emitted.
+
 Use the `with` expression to vary one option from a base:
 
 ```csharp
@@ -38,15 +41,17 @@ public enum DiffAlgorithm { Myers, Minimal, Patience, Histogram }
 
 Default: `Myers`.
 
-All four produce a **minimal** edit script by definition; they differ in how
-they pick among equally-short scripts and how they handle pathological inputs.
+Only `Minimal` guarantees the shortest edit script. It retains frequent matches
+during preparation even when standalone xdiff's `-m` would discard them. This can
+produce a shorter patch on repeated lines. The default `Myers` retains the
+reference cleanup heuristic.
 
 | Value | Behaviour | Use when |
 |---|---|---|
 | `Myers` | Default. O(ND) with forward/backward snake heuristics (`XDL_SNAKE_CNT=20`, `XDL_K_HEUR=4`). Fast on typical inputs; may produce slightly non-minimal output on adversarial cases. | General use. The default is right for almost everything. |
 | `Minimal` | Myers O(ND) with the heuristic short-circuits disabled (`need_min=true`). Slower because it always walks the full diagonal frontier, but guaranteed minimum-length. | You need a guaranteed-minimal script and can pay the cost. |
-| `Patience` | Anchors the script on unique common lines (longest increasing subsequence) and recurses into the gaps. More human-readable on reorderings. Skips the trim/cleanup pre-pass used by Myers. | Reorderings or moves produce noisy Myers output; you want hunks anchored on stable unique lines. |
-| `Histogram` | Like Patience but uses the most-common rare line as the anchor and falls back to Myers on degenerate regions. Robust against duplicated lines that confuse Patience. Skips the trim/cleanup pre-pass. | Inputs have many duplicated lines that defeat Patience anchoring. |
+| `Patience` | Anchors the script on unique common lines (longest increasing subsequence) and recurses into the gaps. More human-readable on reorderings. Gaps still unresolved after 32 levels use Myers. | Reorderings or moves produce noisy Myers output; you want hunks anchored on stable unique lines. |
+| `Histogram` | Like Patience but uses the most-common rare line as the anchor and falls back to Myers for excessive repetition or an overfull search chain. Robust against duplicated lines that confuse Patience. Skips the trim/cleanup pre-pass. | Inputs have many duplicated lines that defeat Patience anchoring. |
 
 ### When do they actually differ?
 
@@ -127,7 +132,8 @@ Default: `false`.
 
 When `true`, hunks whose changed lines are **all** blank (per `Whitespace`)
 are marked ignorable and dropped from the emitted output, unless they merge
-with non-ignorable hunks. Equivalent to git's `--ignore-blank-lines`.
+with non-ignorable hunks. With default whitespace settings, a single content
+byte at EOF counts as a nonblank line even when it has no final LF.
 
 This is **distinct** from `WhitespaceMode.IgnoreAll`: `IgnoreAll` makes
 `"a b"` and `"ab"` equivalent during comparison; `IgnoreBlankLines` drops
@@ -242,7 +248,8 @@ trailing whitespace and **capped at 80 bytes**. This mirrors xdiff's
 `struct func_line { char buf[80]; }`. If your function line is longer than 80
 bytes, only the first 80 bytes appear in the hunk header. The
 `FunctionNameExtractor` path is not subject to this cap — it returns exactly
-the byte range you specify.
+the byte range you specify for structured output. Unified text removes a
+terminal LF or CRLF from the selected range so the header ends exactly once.
 
 ---
 
@@ -404,7 +411,9 @@ Default: `false`.
 When `true`, expands each hunk to cover the entire enclosing function block
 (`XDL_EMIT_FUNCCONTEXT`, git's `-W` / `--function-context`). The hunk grows
 backward to the nearest preceding function line (skipping blank lines) and
-forward to the end of the current function.
+forward to the end of the current function. Expanded ranges that overlap are
+combined. Blank-line changes inside an expanded range are included so that
+the line counts match the emitted records.
 
 Ported for fidelity with xdiff's emitter; useful for "show me the whole
 function containing this change" views.

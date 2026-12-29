@@ -65,6 +65,8 @@ public static class Merger
     /// possibly-conflicting regions and never borrows from the caller's input. Binary detection
     /// (NUL byte in first 8000 bytes) is the caller's responsibility.
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">An enum value or whitespace flag is unsupported.</exception>
+    /// <exception cref="OverflowException">The merged output exceeds <see cref="int.MaxValue"/> bytes.</exception>
     public static MergeResult Merge(
         ReadOnlyMemory<byte> ancestor,
         ReadOnlyMemory<byte> ours,
@@ -72,6 +74,7 @@ public static class Merger
         MergeOptions? options = null)
     {
         MergeOptions opts = options ?? new MergeOptions();
+        OptionValidation.ValidateMerge(opts);
 
         var xe1 = new XdfEnv();
         FilePreparer.PrepareEnv(ancestor, ours, opts.Whitespace, opts.Algorithm, xe1);
@@ -137,6 +140,8 @@ public static class Merger
     /// Writer exceptions propagate; already appended bytes are not rolled back.
     /// </para>
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">An enum value or whitespace flag is unsupported.</exception>
+    /// <exception cref="OverflowException">The merged output exceeds <see cref="int.MaxValue"/> bytes.</exception>
     public static int Merge(
         IBufferWriter<byte> writer,
         ReadOnlyMemory<byte> ancestor,
@@ -147,6 +152,7 @@ public static class Merger
         ArgumentNullException.ThrowIfNull(writer);
 
         MergeOptions opts = options ?? new MergeOptions();
+        OptionValidation.ValidateMerge(opts);
 
         var xe1 = new XdfEnv();
         FilePreparer.PrepareEnv(ancestor, ours, opts.Whitespace, opts.Algorithm, xe1);
@@ -191,6 +197,8 @@ public static class Merger
     /// <param name="theirs">Their side of the merge.</param>
     /// <param name="options">Optional merge parameters; <c>null</c> uses default <see cref="MergeOptions" />.</param>
     /// <returns>The merged UTF-8 text (possibly containing conflict markers).</returns>
+    /// <exception cref="ArgumentOutOfRangeException">An enum value or whitespace flag is unsupported.</exception>
+    /// <exception cref="OverflowException">The merged output exceeds <see cref="int.MaxValue"/> bytes.</exception>
     public static string Merge(
         string ancestor,
         string ours,

@@ -46,6 +46,8 @@ internal static class MergeBufferBuilder
         byte[]? name2,
         byte[]? ancestorName)
     {
+        // Both passes use checked lengths. Fail before calling the writer if
+        // the complete output cannot be represented by a single span.
         int size = FillLoop(xe1, xe2, head, style, markerSize, name1, name2, ancestorName, default, false);
         Span<byte> buffer = writer.GetSpan(size);
         FillLoop(xe1, xe2, head, style, markerSize, name1, name2, ancestorName, buffer, true);
@@ -76,17 +78,22 @@ internal static class MergeBufferBuilder
             }
             else if ((m.Mode & 3) != 0)
             {
-                size += CopyRecs(xe1.Xdf2, i, m.I1 - i, false, false, dest, size, writing);
+                // Whitespace comparison can match an unterminated last line in
+                // ours to a terminated line in theirs. Restore its separator
+                // when an insertion makes that line internal to the result.
+                bool append = m.I1 == xe1.Xdf2.Nrec && (m.Mode & 2) != 0 && m.Chg2 > 0;
+                bool appendCr = append && m.I2 > 0 && IsEolCrlf(xe2.Xdf2, m.I2 - 1) > 0;
+                size = checked(size + CopyRecs(xe1.Xdf2, i, m.I1 - i, appendCr, append, dest, size, writing));
 
                 if ((m.Mode & 1) != 0)
                 {
                     bool needsCr = IsCrNeeded(xe1, xe2, m);
-                    size += CopyRecs(xe1.Xdf2, m.I1, m.Chg1, needsCr, (m.Mode & 2) != 0, dest, size, writing);
+                    size = checked(size + CopyRecs(xe1.Xdf2, m.I1, m.Chg1, needsCr, (m.Mode & 2) != 0, dest, size, writing));
                 }
 
                 if ((m.Mode & 2) != 0)
                 {
-                    size += CopyRecs(xe2.Xdf2, m.I2, m.Chg2, false, false, dest, size, writing);
+                    size = checked(size + CopyRecs(xe2.Xdf2, m.I2, m.Chg2, false, false, dest, size, writing));
                 }
             }
             else
@@ -97,7 +104,7 @@ internal static class MergeBufferBuilder
             i = m.I1 + m.Chg1;
         }
 
-        size += CopyRecs(xe1.Xdf2, i, xe1.Xdf2.Nrec - i, false, false, dest, size, writing);
+        size = checked(size + CopyRecs(xe1.Xdf2, i, xe1.Xdf2.Nrec - i, false, false, dest, size, writing));
         return size;
     }
 
@@ -115,9 +122,9 @@ internal static class MergeBufferBuilder
         bool writing,
         int markerSize)
     {
-        int marker1Size = name1 is not null ? name1.Length + 1 : 0;
-        int marker2Size = name2 is not null ? name2.Length + 1 : 0;
-        int marker3Size = ancestorName is not null ? ancestorName.Length + 1 : 0;
+        int marker1Size = name1 is not null ? checked(name1.Length + 1) : 0;
+        int marker2Size = name2 is not null ? checked(name2.Length + 1) : 0;
+        int marker3Size = ancestorName is not null ? checked(ancestorName.Length + 1) : 0;
         bool needsCr = IsCrNeeded(xe1, xe2, m);
 
         if (markerSize <= 0)
@@ -125,23 +132,23 @@ internal static class MergeBufferBuilder
             markerSize = DefaultConflictMarkerSize;
         }
 
-        size += CopyRecs(xe1.Xdf2, i, m.I1 - i, false, false, dest, size, writing);
+        size = checked(size + CopyRecs(xe1.Xdf2, i, m.I1 - i, needsCr, true, dest, size, writing));
 
-        size += EmitMarker(dest, size, writing, (byte)'<', markerSize, name1, marker1Size, needsCr);
+        size = checked(size + EmitMarker(dest, size, writing, (byte)'<', markerSize, name1, marker1Size, needsCr));
 
-        size += CopyRecs(xe1.Xdf2, m.I1, m.Chg1, needsCr, true, dest, size, writing);
+        size = checked(size + CopyRecs(xe1.Xdf2, m.I1, m.Chg1, needsCr, true, dest, size, writing));
 
         if (style is MergeStyle.Diff3 or MergeStyle.ZealousDiff3)
         {
-            size += EmitMarker(dest, size, writing, (byte)'|', markerSize, ancestorName, marker3Size, needsCr);
-            size += CopyRecs(xe1.Xdf1, m.I0, m.Chg0, needsCr, true, dest, size, writing);
+            size = checked(size + EmitMarker(dest, size, writing, (byte)'|', markerSize, ancestorName, marker3Size, needsCr));
+            size = checked(size + CopyRecs(xe1.Xdf1, m.I0, m.Chg0, needsCr, true, dest, size, writing));
         }
 
-        size += EmitMarker(dest, size, writing, (byte)'=', markerSize, null, 0, needsCr);
+        size = checked(size + EmitMarker(dest, size, writing, (byte)'=', markerSize, null, 0, needsCr));
 
-        size += CopyRecs(xe2.Xdf2, m.I2, m.Chg2, needsCr, true, dest, size, writing);
+        size = checked(size + CopyRecs(xe2.Xdf2, m.I2, m.Chg2, needsCr, true, dest, size, writing));
 
-        size += EmitMarker(dest, size, writing, (byte)'>', markerSize, name2, marker2Size, needsCr);
+        size = checked(size + EmitMarker(dest, size, writing, (byte)'>', markerSize, name2, marker2Size, needsCr));
 
         return size;
     }
@@ -163,7 +170,7 @@ internal static class MergeBufferBuilder
             dest.Slice(offset, markerSize).Fill(fill);
         }
 
-        size += markerSize;
+        size = checked(size + markerSize);
 
         if (labelSize > 0)
         {
@@ -174,7 +181,7 @@ internal static class MergeBufferBuilder
                 label.AsSpan(0, labelSize - 1).CopyTo(dest.Slice(offset + size + 1, labelSize - 1));
             }
 
-            size += labelSize;
+            size = checked(size + labelSize);
         }
 
         if (writing)
@@ -187,7 +194,7 @@ internal static class MergeBufferBuilder
             dest[offset + size + (needsCr ? 1 : 0)] = (byte)'\n';
         }
 
-        size += needsCr ? 2 : 1;
+        size = checked(size + (needsCr ? 2 : 1));
 
         return size;
     }
@@ -220,7 +227,7 @@ internal static class MergeBufferBuilder
                 data.Slice(rec.Offset, rec.Length).CopyTo(dest.Slice(offset + size, rec.Length));
             }
 
-            size += rec.Length;
+            size = checked(size + rec.Length);
         }
 
         if (addNl)
@@ -237,7 +244,7 @@ internal static class MergeBufferBuilder
                         dest[offset + size] = (byte)'\r';
                     }
 
-                    size++;
+                    size = checked(size + 1);
                 }
 
                 if (writing)
@@ -245,7 +252,7 @@ internal static class MergeBufferBuilder
                     dest[offset + size] = (byte)'\n';
                 }
 
-                size++;
+                size = checked(size + 1);
             }
         }
 

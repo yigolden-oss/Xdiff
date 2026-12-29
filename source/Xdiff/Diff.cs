@@ -60,7 +60,8 @@ public static class Diff
     /// with <c>ToArray()</c> if their lifetime must be independent of the inputs.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative.
+    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative,
+    /// the algorithm is undefined, or the whitespace flags contain unsupported bits.
     /// </exception>
     public static DiffResult Compute(ReadOnlyMemory<byte> oldData, ReadOnlyMemory<byte> newData, DiffOptions? options = null)
     {
@@ -96,7 +97,8 @@ public static class Diff
     /// Concurrent or recursive use of the same sink is unsupported.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative.
+    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative,
+    /// the algorithm is undefined, or the whitespace flags contain unsupported bits.
     /// </exception>
     public static void Compute(HunkSinkBase sink, ReadOnlyMemory<byte> oldData, ReadOnlyMemory<byte> newData, DiffOptions? options = null)
     {
@@ -131,7 +133,8 @@ public static class Diff
     /// Consumers requiring complete patches must add file framing and verify compatibility with their target tools.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative.
+    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative,
+    /// the algorithm is undefined, or the whitespace flags contain unsupported bits.
     /// </exception>
     public static string UnifiedDiff(string oldText, string newText, DiffOptions? options = null)
     {
@@ -180,7 +183,8 @@ public static class Diff
     /// must add file framing and verify compatibility with their target tools.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative.
+    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative,
+    /// the algorithm is undefined, or the whitespace flags contain unsupported bits.
     /// </exception>
     public static byte[] UnifiedDiff(ReadOnlyMemory<byte> oldData, ReadOnlyMemory<byte> newData, DiffOptions? options = null)
     {
@@ -212,7 +216,8 @@ public static class Diff
     /// when complete patches are required.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative.
+    /// <see cref="DiffOptions.ContextLines" /> or <see cref="DiffOptions.InterHunkLines" /> is negative,
+    /// the algorithm is undefined, or the whitespace flags contain unsupported bits.
     /// </exception>
     public static void UnifiedDiff(IBufferWriter<byte> writer, ReadOnlyMemory<byte> oldData, ReadOnlyMemory<byte> newData, DiffOptions? options = null)
     {
@@ -228,6 +233,7 @@ public static class Diff
 
     private static void ValidateOptions(DiffOptions options)
     {
+        OptionValidation.ValidateComparison(options.Algorithm, options.Whitespace);
         ArgumentOutOfRangeException.ThrowIfNegative(options.ContextLines, nameof(DiffOptions.ContextLines));
         ArgumentOutOfRangeException.ThrowIfNegative(options.InterHunkLines, nameof(DiffOptions.InterHunkLines));
     }
